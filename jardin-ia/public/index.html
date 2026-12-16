@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Jardín</title>
+  <meta name="theme-color" content="#1f3d2b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Jardín">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icono.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icono-180.png">
+  <link rel="stylesheet" href="/estilos.css">
+</head>
+<body>
+  <header class="cabecera">
+    <h1>Jardín</h1>
+    <p>Toma una foto y la planta se guarda en tu Notion con su ficha de cuidados.</p>
+    <button id="btn-ajustes" class="icono-btn" aria-label="Ajustes" hidden>⚙︎</button>
+  </header>
+
+  <main>
+    <section id="config" class="tarjeta" hidden>
+      <h2>Primero, tu PIN</h2>
+      <p class="tenue">Es la clave que pusiste como <code>APP_PIN</code> al instalar el servidor. Se guarda solo en este teléfono.</p>
+      <form id="form-pin">
+        <input id="pin" type="password" autocomplete="current-password" placeholder="PIN" required>
+        <button type="submit" class="btn primario">Guardar</button>
+      </form>
+      <p id="pin-error" class="error" hidden></p>
+    </section>
+
+    <section id="captura" hidden>
+      <div class="botones">
+        <label class="btn primario grande">
+          <input id="input-camara" type="file" accept="image/*" capture="environment" hidden>
+          <span aria-hidden="true">📷</span> Tomar foto
+        </label>
+        <label class="btn secundario grande">
+          <input id="input-galeria" type="file" accept="image/*" multiple hidden>
+          <span aria-hidden="true">🖼️</span> Galería
+        </label>
+      </div>
+      <input id="nota" class="nota" type="text" maxlength="300"
+             placeholder="Nota opcional: dónde está, qué le notas…">
+    </section>
+
+    <section id="lista-seccion" hidden>
+      <div class="lista-cabecera">
+        <h2>Recientes</h2>
+        <button id="btn-limpiar" class="enlace">Limpiar</button>
+      </div>
+      <ul id="lista" class="lista"></ul>
+      <p id="vacio" class="tenue centrado">Aún no hay plantas. ¡Ve a tomar una foto! 🌼</p>
+    </section>
+  </main>
+
+  <template id="tpl-item">
+    <li class="item">
+      <button class="item-resumen">
+        <img class="miniatura" alt="">
+        <div class="item-texto">
+          <strong class="item-nombre"></strong>
+          <em class="item-cientifico"></em>
+          <div class="chips"></div>
+        </div>
+      </button>
+      <div class="item-detalle" hidden></div>
+    </li>
+  </template>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "jardin-ia",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "vars": {
+    // Ajusta a tu región para que los consejos de cuándo plantar tengan sentido.
+    "REGION": "Centro de México (clima templado, lluvias de junio a octubre)"
+  }
+  // Secretos (NO van aquí). Cárgalos con:
+  //   npx wrangler secret put ANTHROPIC_API_KEY
+  //   npx wrangler secret put NOTION_TOKEN
+  //   npx wrangler secret put NOTION_DATABASE_ID
+  //   npx wrangler secret put APP_PIN
+}
