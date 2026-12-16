@@ -44,7 +44,7 @@ npm install
    NOTION_TOKEN=ntn_tu_token npm run crear-base-notion -- "https://www.notion.so/Jardin-abc123..."
    ```
 
-   Te imprime el `NOTION_DATABASE_ID`. Guárdalo.
+   Te imprime el `NOTION_DATABASE_ID`: ponlo en `vars` dentro de `wrangler.jsonc`.
 4. En la base “Mis plantas”: **+ Agregar vista → Galería**, luego
    **Diseño → Vista previa de la tarjeta → Portada de la página**.
    Así ves todas tus plantas como mosaico de fotos; al tocar una se abre su ficha.
@@ -60,7 +60,6 @@ cada planta cuesta aprox. **5–10 centavos de dólar**).
 npx wrangler login                          # abre el navegador; crea tu cuenta si no tienes
 npx wrangler secret put ANTHROPIC_API_KEY   # pega tu clave de Claude
 npx wrangler secret put NOTION_TOKEN        # pega el token ntn_...
-npx wrangler secret put NOTION_DATABASE_ID  # pega el id del paso 1
 npx wrangler secret put APP_PIN             # inventa una clave; la pedirá la app
 npm run deploy
 ```

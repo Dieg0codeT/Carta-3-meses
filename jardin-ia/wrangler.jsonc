@@ -11,11 +11,12 @@
   },
   "vars": {
     // Ajusta a tu región para que los consejos de cuándo plantar tengan sentido.
-    "REGION": "Centro de México (clima templado, lluvias de junio a octubre)"
+    "REGION": "Centro de México (clima templado, lluvias de junio a octubre)",
+    // Base "Mis plantas" en Notion (no es secreto: sin el token no sirve de nada).
+    "NOTION_DATABASE_ID": "4387d44b-4cf0-81b4-b55e-d93bb04de19f"
   }
   // Secretos (NO van aquí). Cárgalos con:
   //   npx wrangler secret put ANTHROPIC_API_KEY
   //   npx wrangler secret put NOTION_TOKEN
-  //   npx wrangler secret put NOTION_DATABASE_ID
   //   npx wrangler secret put APP_PIN
 }
