@@ -4,11 +4,10 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
-  "assets": {
-    "directory": "./public",
-    "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
-  },
+  // Los archivos de public/ se empaquetan dentro del Worker antes de cada deploy.
+  "build": { "command": "node scripts/empaquetar.mjs" },
+  "workers_dev": true,
+  "preview_urls": false,
   "vars": {
     // Ajusta a tu región para que los consejos de cuándo plantar tengan sentido.
     "REGION": "Centro de México (clima templado, lluvias de junio a octubre)",

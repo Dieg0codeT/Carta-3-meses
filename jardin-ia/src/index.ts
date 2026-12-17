@@ -1,9 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { analizarPlanta, type ImagenEntrada } from "./planta";
 import { guardarEnNotion } from "./notion";
+import { servirEstatico } from "./estaticos";
 
 interface Env {
-  ASSETS: Fetcher;
   ANTHROPIC_API_KEY: string;
   NOTION_TOKEN: string;
   NOTION_DATABASE_ID: string;
@@ -92,6 +92,6 @@ export default {
       return json({ ok }, ok ? 200 : 401);
     }
     if (url.pathname.startsWith("/api/")) return json({ error: "No encontrado" }, 404);
-    return env.ASSETS.fetch(request);
+    return servirEstatico(url.pathname);
   },
 } satisfies ExportedHandler<Env>;

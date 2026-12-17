@@ -94,7 +94,7 @@ npm run dev                      # abre http://localhost:8787
 
 | Archivo | Qué hace |
 |---|---|
-| `public/` | La app del teléfono (HTML/CSS/JS, sin frameworks) |
+| `public/` | La app del teléfono (HTML/CSS/JS, sin frameworks). Se empaqueta dentro del Worker al publicar (`scripts/empaquetar.mjs`) |
 | `src/index.ts` | Servidor: valida el PIN, recibe la foto y responde |
 | `src/planta.ts` | Pregunta a Claude y define la ficha de cuidados |
 | `src/notion.ts` | Sube la foto a Notion y arma la página |
