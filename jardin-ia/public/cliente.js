@@ -212,10 +212,23 @@ function abrirCasa() {
     }
     caja.append(grupo);
   }
+  bloquearFondo(true);
   $("#dialogo-casa").showModal();
 }
-$("#dialogo-casa").addEventListener("close", () => navegar());
-$("#cerrar-casa").addEventListener("click", () => $("#dialogo-casa").close());
+// Mientras la ventana está abierta, la página de atrás no se mueve.
+function bloquearFondo(bloquear) {
+  const b = document.body;
+  if (bloquear) {
+    b.dataset.y = String(scrollY);
+    b.style.top = `-${scrollY}px`;
+    b.classList.add("bloqueado");
+  } else if (b.classList.contains("bloqueado")) {
+    b.classList.remove("bloqueado");
+    b.style.top = "";
+    scrollTo(0, Number(b.dataset.y || 0));
+  }
+}
+$("#dialogo-casa").addEventListener("close", () => { bloquearFondo(false); navegar(); });
 // Tocar fuera de la ventana (la parte oscura) también la cierra.
 $("#dialogo-casa").addEventListener("click", (e) => {
   const r = e.currentTarget.getBoundingClientRect();

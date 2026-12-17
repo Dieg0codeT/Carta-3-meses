@@ -270,6 +270,6 @@ export default {
     if (ruta === "/api/admin/plantas" && request.method === "POST") return plantaAdmin(request, env);
     if (ruta === "/api/admin/ping") return (await autorizarAdmin(request, env)) ?? json({ ok: true });
     if (ruta.startsWith("/api/")) return json({ error: "No encontrado" }, 404);
-    return servirEstatico(ruta);
+    return servirEstatico(ruta, request.headers.get("If-None-Match"));
   },
 } satisfies ExportedHandler<Env>;

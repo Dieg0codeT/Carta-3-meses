@@ -1,6 +1,6 @@
 // Service worker: guarda la app para que abra al instante y recibe fotos
 // compartidas desde la galería en la app de administración (Android: Compartir → Jardín Admin).
-const VERSION = "jardin-v3";
+const VERSION = "jardin-v4";
 const ARCHIVOS = [
   "/", "/cliente.css", "/cliente.js", "/temporadas.js", "/fuente-titulos.woff2", "/fuente-texto.woff2",
   "/icono.svg", "/manifest.webmanifest",
