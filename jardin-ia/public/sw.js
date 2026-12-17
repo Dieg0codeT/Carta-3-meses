@@ -1,7 +1,7 @@
 // Service worker: guarda la app para que abra al instante y recibe fotos
-// compartidas desde la galería (Android: Compartir → Jardín).
-const VERSION = "jardin-v1";
-const ARCHIVOS = ["/", "/index.html", "/estilos.css", "/app.js", "/icono.svg", "/manifest.webmanifest"];
+// compartidas desde la galería en la app de administración (Android: Compartir → Jardín Admin).
+const VERSION = "jardin-v2";
+const ARCHIVOS = ["/", "/estilos.css", "/cliente.js", "/icono.svg", "/manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ARCHIVOS)).then(() => self.skipWaiting()));
@@ -30,7 +30,7 @@ self.addEventListener("fetch", (e) => {
         if (typeof foto === "string") continue;
         await cache.put(`/compartida/${Date.now()}-${n++}`, new Response(foto, { headers: { "Content-Type": foto.type } }));
       }
-      return Response.redirect("/?compartido=1", 303);
+      return Response.redirect("/admin?compartido=1", 303);
     })());
     return;
   }

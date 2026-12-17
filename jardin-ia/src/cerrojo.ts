@@ -1,6 +1,12 @@
 import { DurableObject } from "cloudflare:workers";
 
-// Cerrojo contra adivinar el PIN a fuerza de intentos.
+// Dos trabajos en un solo lugar:
+//
+// 1) Cuotas de la app pública: cuántas fotos puede analizar cada cliente al
+//    día y cuántas en total (tope de gasto). Se reinician a medianoche,
+//    hora del centro de México.
+//
+// 2) Cerrojo contra adivinar el PIN de administrador a fuerza de intentos.
 //
 // - Por IP: 5 intentos fallidos en 15 minutos bloquean esa IP 15 minutos.
 // - En total (todas las IPs juntas): 30 fallos en 1 hora bloquean la
@@ -19,9 +25,22 @@ type Estado = {
   bloqueoIp: Record<string, number>;
   fallosGlobales: number[];
   bloqueoGlobal: number;
+  // Cuotas del día
+  dia?: string;
+  usoTotal?: number;
+  usoIp?: Record<string, number>;
 };
 
 export type Veredicto = { permitido: true } | { permitido: false; esperarSegundos: number };
+
+export type Cuota =
+  | { permitido: true; restantes: number }
+  | { permitido: false; motivo: "cliente" | "total" };
+
+/** Fecha de hoy en el centro de México (UTC−6, sin horario de verano). */
+function hoyEnMexico(ahora = Date.now()): string {
+  return new Date(ahora - 6 * 60 * MINUTO).toISOString().slice(0, 10);
+}
 
 export class Cerrojo extends DurableObject {
   private estado?: Estado;
@@ -48,6 +67,37 @@ export class Cerrojo extends DurableObject {
     }
     e.fallosGlobales = e.fallosGlobales.filter((t) => ahora - t < GLOBAL.ventana);
     await this.ctx.storage.put("estado", e);
+  }
+
+  private async cuotasDeHoy(): Promise<Estado> {
+    const e = await this.cargar();
+    const hoy = hoyEnMexico();
+    if (e.dia !== hoy) {
+      e.dia = hoy;
+      e.usoTotal = 0;
+      e.usoIp = {};
+    }
+    return e;
+  }
+
+  /** Aparta un análisis antes de llamar a Claude. */
+  async reservarAnalisis(ip: string, porCliente: number, total: number): Promise<Cuota> {
+    const e = await this.cuotasDeHoy();
+    const usadoIp = e.usoIp![ip] ?? 0;
+    if (usadoIp >= porCliente) return { permitido: false, motivo: "cliente" };
+    if (e.usoTotal! >= total) return { permitido: false, motivo: "total" };
+    e.usoIp![ip] = usadoIp + 1;
+    e.usoTotal! += 1;
+    await this.guardar(e, Date.now());
+    return { permitido: true, restantes: porCliente - usadoIp - 1 };
+  }
+
+  /** Si el análisis falló por un error nuestro, se le devuelve al cliente. */
+  async devolverAnalisis(ip: string): Promise<void> {
+    const e = await this.cuotasDeHoy();
+    if ((e.usoIp![ip] ?? 0) > 0) e.usoIp![ip] -= 1;
+    if (e.usoTotal! > 0) e.usoTotal! -= 1;
+    await this.guardar(e, Date.now());
   }
 
   /** ¿Puede esta IP intentar un PIN ahora mismo? */

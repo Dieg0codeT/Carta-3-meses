@@ -57,6 +57,9 @@ const properties = {
   }),
   Confianza: colores({ Alta: "green", Media: "yellow", Baja: "red" }),
   Nota: { rich_text: {} },
+  // Las fichas que crean los clientes entran sin aprobar; las marcas tú al revisarlas.
+  Aprobada: { checkbox: {} },
+  Origen: colores({ Admin: "blue", Cliente: "pink" }),
   Fecha: { created_time: {} },
 };
 

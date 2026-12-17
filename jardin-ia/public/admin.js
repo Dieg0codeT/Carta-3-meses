@@ -37,7 +37,7 @@ $("#form-pin").addEventListener("submit", async (e) => {
   const err = $("#pin-error");
   err.hidden = true;
   try {
-    const res = await fetch("/api/ping", { headers: { "X-App-Pin": valor } });
+    const res = await fetch("/api/admin/ping", { headers: { "X-App-Pin": valor } });
     if (res.status === 429) {
       const data = await res.json().catch(() => ({}));
       throw new Error(data.error || "Demasiados intentos. Espera unos minutos.");
@@ -110,14 +110,16 @@ async function enviar({ item, blob }) {
   form.append("foto", blob, "planta.jpg");
   if (item.nota) form.append("nota", item.nota);
   try {
-    const res = await fetch("/api/plantas", { method: "POST", headers: { "X-App-Pin": pin }, body: form });
+    const res = await fetch("/api/admin/plantas", { method: "POST", headers: { "X-App-Pin": pin }, body: form });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       const error = new Error(data.error || `Error ${res.status}`);
       error.reintentable = res.status === 429 || res.status >= 500;
       throw error;
     }
-    Object.assign(item, { estado: "listo", ficha: data.ficha, notionUrl: data.notionUrl, error: undefined });
+    Object.assign(item, {
+      estado: "listo", vista: data.vista, yaEnCatalogo: data.yaEnCatalogo, notionUrl: data.notionUrl, error: undefined,
+    });
   } catch (error) {
     item.estado = "fallo";
     item.error = error instanceof TypeError ? "Sin conexión" : error.message;
@@ -168,7 +170,7 @@ async function recogerCompartidas() {
     await cache.delete(req);
     agregar(new File([blob], "compartida", { type: blob.type }), "");
   }
-  if (location.search) history.replaceState(null, "", "/");
+  if (location.search) history.replaceState(null, "", "/admin");
 }
 
 // ---------- Historial y vista ----------
@@ -215,12 +217,13 @@ function renderLista() {
         detalle.hidden = false;
       }
     } else {
-      const f = item.ficha;
+      const f = item.vista ?? item.ficha; // "ficha" = recientes guardados por la versión anterior
       nombre.textContent = f.nombre_comun;
       cientifico.textContent = f.nombre_cientifico;
+      if (item.yaEnCatalogo) chips.append(chip(f.aprobada ? "📚 Ya estaba en el catálogo" : "📚 Ya estaba (pendiente)"));
       chips.append(chip(`☀️ ${f.luz}`), chip(`💧 ${f.riego}`), chip(f.dificultad));
-      if (f.toxicidad.startsWith("Tóxica")) chips.append(chip(`⚠️ ${f.toxicidad}`, true));
-      if (f.salud.startsWith("Problemas")) chips.append(chip(`🩺 ${f.salud}`, true));
+      if (f.toxicidad?.startsWith("Tóxica")) chips.append(chip(`⚠️ ${f.toxicidad}`, true));
+      if (f.salud?.startsWith("Problemas")) chips.append(chip(`🩺 ${f.salud}`, true));
       if (f.confianza === "Baja") chips.append(chip("¿Seguro? Confianza baja", true));
       llenarDetalle(detalle, item);
       nodo.querySelector(".item-resumen").addEventListener("click", () => {
@@ -231,22 +234,22 @@ function renderLista() {
   }
 }
 
-function llenarDetalle(detalle, { ficha: f, notionUrl }) {
+function llenarDetalle(detalle, { vista, ficha, notionUrl }) {
+  const f = vista ?? ficha;
   const p = document.createElement("p");
   p.textContent = f.descripcion;
-  const dl = document.createElement("dl");
-  for (const [icono, texto] of [
-    ["☀️", f.luz_detalle],
-    ["💧", f.riego_detalle],
-    ["📍", f.donde_plantar],
-    ["🩺", f.salud_detalle],
-  ]) {
-    const dt = document.createElement("dt");
-    dt.textContent = icono;
-    const dd = document.createElement("dd");
-    dd.textContent = texto;
-    dl.append(dt, dd);
+  detalle.append(p);
+  for (const sec of (f.secciones ?? []).slice(0, 3)) {
+    const h = document.createElement("h3");
+    h.textContent = sec.titulo;
+    detalle.append(h);
+    for (const texto of sec.parrafos) {
+      const q = document.createElement("p");
+      q.textContent = texto;
+      detalle.append(q);
+    }
   }
+  if (!notionUrl) return;
   const acciones = document.createElement("div");
   acciones.className = "acciones";
   const a = document.createElement("a");
@@ -256,5 +259,5 @@ function llenarDetalle(detalle, { ficha: f, notionUrl }) {
   a.rel = "noopener";
   a.textContent = "Ver ficha completa en Notion";
   acciones.append(a);
-  detalle.append(p, dl, acciones);
+  detalle.append(acciones);
 }

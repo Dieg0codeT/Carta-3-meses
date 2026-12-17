@@ -5,7 +5,7 @@ const NOTION_VERSION = "2022-06-28";
 
 type FileUploadRef = { type: "file_upload"; file_upload: { id: string } };
 
-class NotionError extends Error {}
+export class NotionError extends Error {}
 
 async function notion(token: string, path: string, init: RequestInit = {}): Promise<any> {
   const res = await fetch(`${NOTION_API}${path}`, {
@@ -24,6 +24,160 @@ async function notion(token: string, path: string, init: RequestInit = {}): Prom
   return data;
 }
 
+// ---------- Lo que ve quien usa la app ----------
+
+export type Seccion = { titulo: string; parrafos: string[]; vinetas: string[] };
+
+/** Ficha lista para mostrar, venga de Claude (planta nueva) o de Notion (ya existía). */
+export type Vista = {
+  nombre_comun: string;
+  nombre_cientifico: string;
+  familia: string;
+  tipo: string;
+  luz: string;
+  riego: string;
+  ubicacion: string;
+  dificultad: string;
+  toxicidad: string;
+  salud?: string;
+  confianza?: string;
+  descripcion: string;
+  secciones: Seccion[];
+  foto: string | null;
+  aprobada: boolean;
+};
+
+function seccionesDe(f: FichaPlanta): Seccion[] {
+  const s = (titulo: string, ...parrafos: string[]): Seccion => ({ titulo, parrafos, vinetas: [] });
+  const lista: Seccion[] = [
+    s(`☀️ Luz: ${f.luz}`, f.luz_detalle),
+    s(`💧 Riego: ${f.riego}`, f.riego_detalle),
+    s("📍 ¿Dónde y cuándo plantarla?", f.donde_plantar, `Tamaño adulto: ${f.tamano_adulto}`),
+    s("🪴 Suelo", f.suelo),
+    s("🌡️ Temperatura y humedad", f.temperatura, f.humedad),
+    s("🧪 Fertilización", f.fertilizacion),
+    s("✂️ Poda", f.poda),
+    s("🌿 Propagación", f.propagacion),
+    s(`🩺 Salud en la foto: ${f.salud}`, f.salud_detalle),
+    s(`⚠️ Toxicidad: ${f.toxicidad}`, f.toxicidad_detalle),
+  ];
+  if (f.plagas_comunes.length) lista.push({ titulo: "🐛 Plagas comunes", parrafos: [], vinetas: f.plagas_comunes });
+  if (f.consejos.length) lista.push({ titulo: "💡 Consejos", parrafos: [], vinetas: f.consejos });
+  return lista;
+}
+
+export function vistaDeFicha(f: FichaPlanta, aprobada: boolean): Vista {
+  return {
+    nombre_comun: f.nombre_comun,
+    nombre_cientifico: f.nombre_cientifico,
+    familia: f.familia,
+    tipo: f.tipo,
+    luz: f.luz,
+    riego: f.riego,
+    ubicacion: f.ubicacion,
+    dificultad: f.dificultad,
+    toxicidad: f.toxicidad,
+    salud: f.salud,
+    confianza: f.confianza,
+    descripcion: f.descripcion,
+    secciones: seccionesDe(f),
+    foto: null,
+    aprobada,
+  };
+}
+
+// ---------- Buscar en el catálogo ----------
+
+/** "Monstera deliciosa 'Thai'" → "monstera deliciosa" */
+export function binomio(nombre: string): string {
+  return nombre
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[×]/g, " ")
+    .replace(/\bx\b/g, " ")
+    .replace(/[^a-z\s-]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .join(" ");
+}
+
+const plano = (rt: any[] | undefined) => (rt ?? []).map((t) => t.plain_text).join("");
+
+/** Devuelve el id de la página si la especie ya está en la base (aprobada o pendiente). */
+export async function buscarPorCientifico(
+  token: string,
+  databaseId: string,
+  nombreCientifico: string,
+): Promise<string | null> {
+  const buscado = binomio(nombreCientifico);
+  const genero = buscado.split(" ")[0];
+  if (!genero) return null;
+
+  const datos = await notion(token, `/databases/${databaseId}/query`, {
+    method: "POST",
+    body: JSON.stringify({
+      // Los géneros se escriben con mayúscula ("Monstera"), así se guardan en Notion.
+      filter: { property: "Nombre científico", rich_text: { contains: genero[0].toUpperCase() + genero.slice(1) } },
+      sorts: [{ property: "Aprobada", direction: "descending" }],
+      page_size: 25,
+    }),
+  });
+  for (const p of datos.results ?? []) {
+    if (binomio(plano(p.properties["Nombre científico"]?.rich_text)) === buscado) return p.id;
+  }
+  return null;
+}
+
+/** Lee una página del catálogo y la convierte en Vista (incluye correcciones hechas a mano en Notion). */
+export async function leerVista(token: string, pageId: string): Promise<Vista & { url: string }> {
+  const [pagina, hijos] = await Promise.all([
+    notion(token, `/pages/${pageId}`),
+    notion(token, `/blocks/${pageId}/children?page_size=100`),
+  ]);
+  const pr = pagina.properties;
+  const sel = (nombre: string) => pr[nombre]?.select?.name ?? "";
+
+  let descripcion = "";
+  const secciones: Seccion[] = [];
+  for (const b of hijos.results ?? []) {
+    if (b.type === "heading_2") {
+      secciones.push({ titulo: plano(b.heading_2.rich_text), parrafos: [], vinetas: [] });
+    } else if (b.type === "callout" && !descripcion && !secciones.length) {
+      descripcion = plano(b.callout.rich_text);
+    } else if (b.type === "paragraph" && secciones.length) {
+      const t = plano(b.paragraph.rich_text);
+      if (t) secciones.at(-1)!.parrafos.push(...t.split(/\n\n+/));
+    } else if (b.type === "bulleted_list_item" && secciones.length) {
+      secciones.at(-1)!.vinetas.push(plano(b.bulleted_list_item.rich_text));
+    }
+  }
+
+  const portada = pagina.cover;
+  return {
+    nombre_comun: plano(pr["Nombre"]?.title),
+    nombre_cientifico: plano(pr["Nombre científico"]?.rich_text),
+    familia: plano(pr["Familia"]?.rich_text),
+    tipo: sel("Tipo"),
+    luz: sel("Luz"),
+    riego: sel("Riego"),
+    ubicacion: sel("Ubicación"),
+    dificultad: sel("Dificultad"),
+    toxicidad: sel("Toxicidad"),
+    salud: sel("Salud") || undefined,
+    confianza: sel("Confianza") || undefined,
+    descripcion,
+    // Quitamos la sección "Salud en la foto": habla de la foto de otra persona.
+    secciones: secciones.filter((s) => !s.titulo.includes("Salud en la foto")),
+    foto: portada?.file?.url ?? portada?.external?.url ?? null,
+    aprobada: pr["Aprobada"]?.checkbox === true,
+    url: pagina.url,
+  };
+}
+
+// ---------- Guardar una planta nueva ----------
+
 /** Sube la foto a Notion (File Upload API) y devuelve su id. */
 async function subirFoto(token: string, foto: Blob, nombre: string): Promise<string> {
   const creado = await notion(token, "/file_uploads", {
@@ -39,59 +193,27 @@ async function subirFoto(token: string, foto: Blob, nombre: string): Promise<str
 // Notion limita cada fragmento de texto a 2000 caracteres.
 const texto = (t: string) => [{ type: "text", text: { content: t.slice(0, 2000) } }];
 
-const titulo = (t: string) => ({
-  object: "block",
-  type: "heading_2",
-  heading_2: { rich_text: texto(t) },
-});
-const parrafo = (t: string) => ({
-  object: "block",
-  type: "paragraph",
-  paragraph: { rich_text: texto(t) },
-});
-const vineta = (t: string) => ({
-  object: "block",
-  type: "bulleted_list_item",
-  bulleted_list_item: { rich_text: texto(t) },
-});
-const callout = (emoji: string, t: string) => ({
-  object: "block",
-  type: "callout",
-  callout: { icon: { type: "emoji", emoji }, rich_text: texto(t) },
-});
-
-function seccion(emoji: string, nombre: string, contenido: string) {
-  return [titulo(`${emoji} ${nombre}`), parrafo(contenido)];
-}
+const bloque = (type: string, contenido: object) => ({ object: "block", type, [type]: contenido });
 
 function bloquesDeFicha(f: FichaPlanta, foto: FileUploadRef, nota?: string) {
   const bloques: any[] = [
-    { object: "block", type: "image", image: foto },
-    callout("🌱", f.descripcion),
+    bloque("image", foto),
+    bloque("callout", { icon: { type: "emoji", emoji: "🌱" }, rich_text: texto(f.descripcion) }),
   ];
-  if (nota?.trim()) bloques.push(callout("📝", `Tu nota: ${nota.trim()}`));
-  bloques.push(
-    ...seccion("☀️", `Luz: ${f.luz}`, f.luz_detalle),
-    ...seccion("💧", `Riego: ${f.riego}`, f.riego_detalle),
-    ...seccion("📍", "¿Dónde y cuándo plantarla?", `${f.donde_plantar}\n\nTamaño adulto: ${f.tamano_adulto}`),
-    ...seccion("🪴", "Suelo", f.suelo),
-    ...seccion("🌡️", "Temperatura y humedad", `${f.temperatura}\n\n${f.humedad}`),
-    ...seccion("🧪", "Fertilización", f.fertilizacion),
-    ...seccion("✂️", "Poda", f.poda),
-    ...seccion("🌿", "Propagación", f.propagacion),
-    ...seccion("🩺", `Salud en la foto: ${f.salud}`, f.salud_detalle),
-    ...seccion("⚠️", `Toxicidad: ${f.toxicidad}`, f.toxicidad_detalle),
-  );
-  if (f.plagas_comunes.length) {
-    bloques.push(titulo("🐛 Plagas comunes"), ...f.plagas_comunes.map(vineta));
+  if (nota?.trim()) {
+    bloques.push(bloque("callout", { icon: { type: "emoji", emoji: "📝" }, rich_text: texto(`Nota: ${nota.trim()}`) }));
   }
-  if (f.consejos.length) {
-    bloques.push(titulo("💡 Consejos"), ...f.consejos.map(vineta));
+  for (const s of seccionesDe(f)) {
+    bloques.push(bloque("heading_2", { rich_text: texto(s.titulo) }));
+    if (s.parrafos.length) bloques.push(bloque("paragraph", { rich_text: texto(s.parrafos.join("\n\n")) }));
+    for (const v of s.vinetas) bloques.push(bloque("bulleted_list_item", { rich_text: texto(v) }));
   }
   return bloques;
 }
 
-function propiedades(f: FichaPlanta, foto: FileUploadRef, nombreArchivo: string, nota?: string) {
+type Opciones = { aprobada: boolean; origen: "Admin" | "Cliente"; nota?: string };
+
+function propiedades(f: FichaPlanta, foto: FileUploadRef, nombreArchivo: string, o: Opciones) {
   const sel = (name: string) => ({ select: { name } });
   return {
     Nombre: { title: texto(f.nombre_comun) },
@@ -107,23 +229,25 @@ function propiedades(f: FichaPlanta, foto: FileUploadRef, nombreArchivo: string,
     Toxicidad: sel(f.toxicidad),
     Salud: sel(f.salud),
     Confianza: sel(f.confianza),
-    Nota: { rich_text: texto(nota?.trim() ?? "") },
+    Nota: { rich_text: texto(o.nota?.trim() ?? "") },
+    Aprobada: { checkbox: o.aprobada },
+    Origen: sel(o.origen),
   };
 }
 
-/** Crea la página de la planta en la base de datos y devuelve su URL. */
+/** Crea la página de la planta en la base de datos. */
 export async function guardarEnNotion(
   token: string,
   databaseId: string,
   ficha: FichaPlanta,
   foto: Blob,
-  nota?: string,
-): Promise<string> {
+  opciones: Opciones,
+): Promise<{ id: string; url: string }> {
   const nombreArchivo = `${ficha.nombre_comun.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "planta"}.jpg`;
 
   // La misma foto se usa como portada (lo que ves en la vista Galería),
   // en la columna "Foto" y al inicio de la página.
-  const crear = (portada: string, columna: string, bloque: string) => {
+  const crear = (portada: string, columna: string, primerBloque: string) => {
     const ref = (id: string): FileUploadRef => ({ type: "file_upload", file_upload: { id } });
     return notion(token, "/pages", {
       method: "POST",
@@ -131,8 +255,8 @@ export async function guardarEnNotion(
         parent: { database_id: databaseId },
         icon: { type: "emoji", emoji: "🌿" },
         cover: ref(portada),
-        properties: propiedades(ficha, ref(columna), nombreArchivo, nota),
-        children: bloquesDeFicha(ficha, ref(bloque), nota),
+        properties: propiedades(ficha, ref(columna), nombreArchivo, opciones),
+        children: bloquesDeFicha(ficha, ref(primerBloque), opciones.nota),
       }),
     });
   };
@@ -150,5 +274,5 @@ export async function guardarEnNotion(
     ]);
     pagina = await crear(id, id2, id3);
   }
-  return pagina.url;
+  return { id: pagina.id, url: pagina.url };
 }

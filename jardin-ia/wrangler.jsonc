@@ -5,10 +5,10 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   // Los archivos de public/ se empaquetan dentro del Worker antes de cada deploy.
-  "build": { "command": "node scripts/empaquetar.mjs" },
+  "build": { "command": "node scripts/empaquetar.mjs", "watch_dir": "public" },
   "workers_dev": true,
   "preview_urls": false,
-  // Cerrojo contra adivinar el PIN (src/cerrojo.ts).
+  // Cerrojo contra adivinar el PIN y contador de análisis por día (src/cerrojo.ts).
   "durable_objects": {
     "bindings": [{ "name": "CERROJO", "class_name": "Cerrojo" }]
   },
@@ -17,7 +17,14 @@
     // Ajusta a tu región para que los consejos de cuándo plantar tengan sentido.
     "REGION": "Centro de México (clima templado, lluvias de junio a octubre)",
     // Base "Mis plantas" en Notion (no es secreto: sin el token no sirve de nada).
-    "NOTION_DATABASE_ID": "4387d44b-4cf0-81b4-b55e-d93bb04de19f"
+    "NOTION_DATABASE_ID": "4387d44b-4cf0-81b4-b55e-d93bb04de19f",
+    // Lo que ven los clientes: nombre del vivero y WhatsApp para el botón "Me interesa"
+    // (solo números con lada de país, p. ej. 5215512345678). Vacíos = no se muestran.
+    "NEGOCIO": "",
+    "WHATSAPP": "",
+    // Topes de análisis por día (cada análisis cuesta). Se reinician a medianoche (hora del centro de México).
+    "LIMITE_DIARIO_CLIENTE": "5",
+    "LIMITE_DIARIO_TOTAL": "100"
   }
   // Secretos (NO van aquí). Cárgalos con:
   //   npx wrangler secret put ANTHROPIC_API_KEY

@@ -4,6 +4,17 @@ Tomas una foto de una planta con el celular, Claude la identifica y se guarda en
 con su foto y su ficha de cuidados: luz, riego, dónde y cuándo plantarla, suelo, poda,
 toxicidad, plagas y cómo se ve su salud en la foto.
 
+Tiene dos caras:
+
+- **`/` — App pública para clientes.** Sin PIN. Suben una foto y reciben la ficha.
+  Si la especie ya está en tu catálogo de Notion, se les muestra esa ficha (y solo se paga
+  una identificación rápida). Si es nueva, Claude crea la ficha, el cliente la ve al momento
+  y en Notion queda con **Aprobada** sin marcar y **Origen = Cliente** hasta que la revises.
+  Incluye “¿Es para tu casa?” (adentro/afuera, luz, mascotas) y un botón de WhatsApp.
+  Límites: 5 análisis por persona al día y 100 en total (`LIMITE_DIARIO_*` en `wrangler.jsonc`).
+- **`/admin` — Tu app.** Con PIN (5 intentos fallidos = 15 min bloqueado). Varias fotos a la vez,
+  nota opcional, liga directa a Notion. Lo que subes entra ya aprobado.
+
 **Sin Telegram:** es una app web que instalas en la pantalla de inicio del teléfono
 (iPhone o Android). Abre directo a la cámara.
 
@@ -74,9 +85,18 @@ Al final te da una dirección como `https://jardin-ia.TU-USUARIO.workers.dev`.
 1. Abre esa dirección en **Safari** (iPhone) o **Chrome** (Android).
 2. **iPhone:** botón Compartir → *Agregar a pantalla de inicio*.
    **Android:** menú ⋮ → *Instalar app*.
-3. Abre “Jardín” desde la pantalla de inicio y escribe tu PIN. ¡Listo!
+3. Para tu app de administración abre **`/admin`** (por ejemplo
+   `https://jardin-ia.<tu-cuenta>.workers.dev/admin`), instálala igual y escribe tu PIN.
+4. La dirección sin `/admin` es la que compartes con tus clientes (QR en el mostrador, redes, etc.).
 
-## Uso
+**Datos del negocio:** en `wrangler.jsonc` llena `NEGOCIO` (nombre que ven los clientes) y
+`WHATSAPP` (con lada de país, p. ej. `5215512345678`) y vuelve a publicar.
+
+**Revisar plantas nuevas:** en Notion filtra la base por *Aprobada* sin marcar, corrige lo
+que haga falta en la página y marca *Aprobada*. Lo que corrijas es lo que verán los clientes
+la próxima vez que alguien fotografíe esa especie.
+
+## Uso (admin)
 
 - **📷 Tomar foto** abre la cámara. Mientras se analiza, puedes tomar la siguiente.
 - **🖼️ Galería** permite elegir varias fotos a la vez.
@@ -94,10 +114,13 @@ npm run dev                      # abre http://localhost:8787
 
 | Archivo | Qué hace |
 |---|---|
-| `public/` | La app del teléfono (HTML/CSS/JS, sin frameworks). Se empaqueta dentro del Worker al publicar (`scripts/empaquetar.mjs`) |
-| `src/index.ts` | Servidor: valida el PIN, recibe la foto y responde |
-| `src/planta.ts` | Pregunta a Claude y define la ficha de cuidados |
-| `src/notion.ts` | Sube la foto a Notion y arma la página |
+| `public/index.html`, `cliente.js` | App pública para clientes |
+| `public/admin.html`, `admin.js` | Tu app de administración (con PIN) |
+| `public/` | HTML/CSS/JS sin frameworks. Se empaqueta dentro del Worker al publicar (`scripts/empaquetar.mjs`) |
+| `src/index.ts` | Servidor: rutas públicas y de admin, cupos, mensajes de error |
+| `src/cerrojo.ts` | Bloqueo por intentos de PIN y contador de análisis por día |
+| `src/planta.ts` | Pregunta a Claude: identificación rápida y ficha de cuidados |
+| `src/notion.ts` | Busca la especie en el catálogo, sube la foto y arma/lee la página |
 | `scripts/crear-base-notion.mjs` | Crea la base de datos con sus columnas |
 
 ¿Quieres más columnas (por ejemplo “Comestible” o “Atrae colibríes”)? Agrégalas en
