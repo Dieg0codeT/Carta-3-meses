@@ -2,8 +2,12 @@ import Anthropic from "@anthropic-ai/sdk";
 import { analizarPlanta, type ImagenEntrada } from "./planta";
 import { guardarEnNotion } from "./notion";
 import { servirEstatico } from "./estaticos";
+import type { Cerrojo } from "./cerrojo";
+
+export { Cerrojo } from "./cerrojo";
 
 interface Env {
+  CERROJO: DurableObjectNamespace<Cerrojo>;
   ANTHROPIC_API_KEY: string;
   NOTION_TOKEN: string;
   NOTION_DATABASE_ID: string;
@@ -40,10 +44,41 @@ async function pinValido(recibido: string | null, esperado: string): Promise<boo
   return crypto.subtle.timingSafeEqual(a, b);
 }
 
-async function manejarPlanta(request: Request, env: Env): Promise<Response> {
-  if (!(await pinValido(request.headers.get("X-App-Pin"), env.APP_PIN))) {
-    return json({ error: "PIN incorrecto" }, 401);
+/**
+ * Revisa el PIN pasando por el cerrojo de intentos.
+ * Devuelve null si está bien, o la respuesta de error que hay que mandar.
+ */
+async function autorizar(request: Request, env: Env): Promise<Response | null> {
+  const ip = request.headers.get("CF-Connecting-IP") ?? "desconocida";
+  const cerrojo = env.CERROJO.get(env.CERROJO.idFromName("global"));
+
+  const bloqueado = (esperar: number) =>
+    new Response(
+      JSON.stringify({
+        error: `Demasiados intentos. Espera ${Math.ceil(esperar / 60)} min y vuelve a intentar.`,
+      }),
+      {
+        status: 429,
+        headers: { "Content-Type": "application/json; charset=utf-8", "Retry-After": String(esperar) },
+      },
+    );
+
+  // Primero el cerrojo: si está bloqueado, ni siquiera se compara el PIN.
+  const antes = await cerrojo.consultar(ip);
+  if (!antes.permitido) return bloqueado(antes.esperarSegundos);
+
+  if (await pinValido(request.headers.get("X-App-Pin"), env.APP_PIN)) {
+    await cerrojo.registrarExito(ip);
+    return null;
   }
+  const despues = await cerrojo.registrarFallo(ip);
+  if (!despues.permitido) return bloqueado(despues.esperarSegundos);
+  return json({ error: "PIN incorrecto" }, 401);
+}
+
+async function manejarPlanta(request: Request, env: Env): Promise<Response> {
+  const rechazo = await autorizar(request, env);
+  if (rechazo) return rechazo;
 
   const form = await request.formData().catch(() => null);
   const foto = form?.get("foto");
@@ -88,8 +123,7 @@ export default {
       return manejarPlanta(request, env);
     }
     if (url.pathname === "/api/ping") {
-      const ok = await pinValido(request.headers.get("X-App-Pin"), env.APP_PIN);
-      return json({ ok }, ok ? 200 : 401);
+      return (await autorizar(request, env)) ?? json({ ok: true });
     }
     if (url.pathname.startsWith("/api/")) return json({ error: "No encontrado" }, 404);
     return servirEstatico(url.pathname);

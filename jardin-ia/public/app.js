@@ -38,13 +38,20 @@ $("#form-pin").addEventListener("submit", async (e) => {
   err.hidden = true;
   try {
     const res = await fetch("/api/ping", { headers: { "X-App-Pin": valor } });
+    if (res.status === 429) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || "Demasiados intentos. Espera unos minutos.");
+    }
     if (!res.ok) throw new Error("PIN incorrecto");
     pin = valor;
     localStorage.setItem(CLAVE_PIN, pin);
     mostrarPantalla();
     recogerCompartidas();
   } catch (error) {
-    err.textContent = error.message === "PIN incorrecto" ? "Ese PIN no es correcto." : "No hay conexión con el servidor.";
+    err.textContent =
+      error.message === "PIN incorrecto" ? "Ese PIN no es correcto."
+      : error instanceof TypeError ? "No hay conexión con el servidor."
+      : error.message;
     err.hidden = false;
   }
 });

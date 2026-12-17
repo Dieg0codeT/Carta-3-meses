@@ -8,6 +8,11 @@
   "build": { "command": "node scripts/empaquetar.mjs" },
   "workers_dev": true,
   "preview_urls": false,
+  // Cerrojo contra adivinar el PIN (src/cerrojo.ts).
+  "durable_objects": {
+    "bindings": [{ "name": "CERROJO", "class_name": "Cerrojo" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Cerrojo"] }],
   "vars": {
     // Ajusta a tu región para que los consejos de cuándo plantar tengan sentido.
     "REGION": "Centro de México (clima templado, lluvias de junio a octubre)",
