@@ -173,8 +173,13 @@
   <!-- ============ TU CASA ============ -->
   <dialog id="dialogo-casa" aria-labelledby="t-casa">
     <form method="dialog" class="pila">
-      <h2 id="t-casa" class="titulo mediano">¿Cómo es tu casa?</h2>
-      <p class="texto-chico gris">Con esto te decimos qué plantas le van. Se guarda solo en tu teléfono.</p>
+      <div class="fila encabezado">
+        <h2 id="t-casa" class="titulo mediano">¿Cómo es tu casa?</h2>
+        <button id="cerrar-casa" type="button" class="cerrar" aria-label="Cerrar">
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <p class="texto-chico gris">Con esto te decimos qué plantas le van. Es opcional y se guarda solo en tu teléfono.</p>
       <div id="casa-preguntas" class="pila"></div>
       <button class="boton-primario" value="listo">Listo</button>
     </form>

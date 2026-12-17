@@ -215,6 +215,13 @@ function abrirCasa() {
   $("#dialogo-casa").showModal();
 }
 $("#dialogo-casa").addEventListener("close", () => navegar());
+$("#cerrar-casa").addEventListener("click", () => $("#dialogo-casa").close());
+// Tocar fuera de la ventana (la parte oscura) también la cierra.
+$("#dialogo-casa").addEventListener("click", (e) => {
+  const r = e.currentTarget.getBoundingClientRect();
+  const fuera = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  if (fuera) e.currentTarget.close();
+});
 $("#btn-casa").addEventListener("click", abrirCasa);
 
 // ---------- Navegación ----------
