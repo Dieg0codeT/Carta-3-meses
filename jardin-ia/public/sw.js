@@ -1,7 +1,10 @@
 // Service worker: guarda la app para que abra al instante y recibe fotos
 // compartidas desde la galería en la app de administración (Android: Compartir → Jardín Admin).
-const VERSION = "jardin-v2";
-const ARCHIVOS = ["/", "/estilos.css", "/cliente.js", "/icono.svg", "/manifest.webmanifest"];
+const VERSION = "jardin-v3";
+const ARCHIVOS = [
+  "/", "/cliente.css", "/cliente.js", "/temporadas.js", "/fuente-titulos.woff2", "/fuente-texto.woff2",
+  "/icono.svg", "/manifest.webmanifest",
+];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ARCHIVOS)).then(() => self.skipWaiting()));

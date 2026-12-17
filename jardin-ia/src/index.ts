@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { analizarPlanta, identificarPlanta, type ImagenEntrada } from "./planta";
-import { buscarPorCientifico, guardarEnNotion, leerVista, vistaDeFicha, type Vista } from "./notion";
+import { buscarPorCientifico, guardarEnNotion, leerVista, listarCatalogo, vistaDeFicha, type Tarjeta, type Vista } from "./notion";
 import { servirEstatico } from "./estaticos";
 import type { Cerrojo } from "./cerrojo";
 
@@ -119,7 +119,7 @@ function respuestaDeError(err: unknown): Response {
 
 // ---------- El proceso: identificar → buscar en el catálogo → (si es nueva) ficha completa ----------
 
-type Resultado = { vista: Vista; yaEnCatalogo: boolean; notionUrl?: string };
+type Resultado = { vista: Vista; yaEnCatalogo: boolean; catalogoId?: string; notionUrl?: string };
 
 async function procesarPlanta(
   env: Env,
@@ -134,7 +134,7 @@ async function procesarPlanta(
   const existente = await buscarPorCientifico(env.NOTION_TOKEN, env.NOTION_DATABASE_ID, id.nombre_cientifico);
   if (existente) {
     const { url, ...vista } = await leerVista(env.NOTION_TOKEN, existente);
-    return { vista, yaEnCatalogo: true, notionUrl: url };
+    return { vista, yaEnCatalogo: true, catalogoId: vista.aprobada ? existente : undefined, notionUrl: url };
   }
 
   const nota = esAdmin ? recibida.nota : undefined; // la nota del cliente no se usa ni se guarda
@@ -184,10 +184,56 @@ async function identificarPublico(request: Request, env: Env): Promise<Response>
       return json({ error: "No encontré ninguna planta en la foto 🤔", restantes: cuota.restantes }, 422);
     }
     // El cliente nunca recibe ligas a tu Notion.
-    return json({ vista: r.vista, yaEnCatalogo: r.yaEnCatalogo, restantes: cuota.restantes });
+    return json({ vista: r.vista, yaEnCatalogo: r.yaEnCatalogo, catalogoId: r.catalogoId, restantes: cuota.restantes });
   } catch (err) {
     await cerrojo.devolverAnalisis(ip);
     return respuestaDeError(err);
+  }
+}
+
+// ---------- Catálogo público (solo plantas aprobadas; no usa a Claude) ----------
+
+// Copia en memoria por 5 minutos: aunque alguien recargue mil veces, a Notion le llega
+// como mucho una consulta cada 5 minutos. (Las fotos de Notion caducan a la hora.)
+const VIGENCIA_MS = 5 * 60 * 1000;
+const copias = new Map<string, { hasta: number; datos: Promise<unknown> }>();
+
+function conCopia<T>(clave: string, cargar: () => Promise<T>): Promise<T> {
+  const ahora = Date.now();
+  const guardada = copias.get(clave);
+  if (guardada && guardada.hasta > ahora) return guardada.datos as Promise<T>;
+  if (copias.size > 300) copias.clear();
+  const datos = cargar();
+  copias.set(clave, { hasta: ahora + VIGENCIA_MS, datos });
+  datos.catch(() => copias.delete(clave)); // un error no se queda guardado
+  return datos;
+}
+
+const ID_NOTION = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i;
+const CACHE_CORTO = { "Cache-Control": "public, max-age=60" };
+
+async function catalogoPublico(env: Env): Promise<Response> {
+  try {
+    const plantas = await conCopia<Tarjeta[]>("catalogo", () => listarCatalogo(env.NOTION_TOKEN, env.NOTION_DATABASE_ID));
+    return json({ plantas }, 200, CACHE_CORTO);
+  } catch (err) {
+    return respuestaDeError(err);
+  }
+}
+
+async function fichaPublica(env: Env, id: string): Promise<Response> {
+  if (!ID_NOTION.test(id)) return json({ error: "No encontrado" }, 404);
+  try {
+    const vista = await conCopia<Vista | null>(`ficha:${id.replace(/-/g, "").toLowerCase()}`, async () => {
+      const { url, salud, confianza, ...v } = await leerVista(env.NOTION_TOKEN, id);
+      return v.aprobada ? v : null; // las pendientes no se enseñan por esta vía
+    });
+    if (!vista) return json({ error: "No encontrado" }, 404);
+    return json({ vista }, 200, CACHE_CORTO);
+  } catch (err) {
+    // Un id que no es de esta base también cae aquí: se responde igual que "no existe".
+    console.error(err);
+    return json({ error: "No encontrado" }, 404);
   }
 }
 
@@ -216,6 +262,10 @@ export default {
         whatsapp: (env.WHATSAPP || "").replace(/\D/g, ""),
         limiteCliente: limiteCliente(env),
       });
+    }
+    if (ruta === "/api/catalogo" && request.method === "GET") return catalogoPublico(env);
+    if (ruta.startsWith("/api/catalogo/") && request.method === "GET") {
+      return fichaPublica(env, ruta.slice("/api/catalogo/".length));
     }
     if (ruta === "/api/admin/plantas" && request.method === "POST") return plantaAdmin(request, env);
     if (ruta === "/api/admin/ping") return (await autorizarAdmin(request, env)) ?? json({ ok: true });

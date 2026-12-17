@@ -9,6 +9,7 @@ const TIPOS = {
   ".webmanifest": "application/manifest+json",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".woff2": "font/woff2",
 };
 
 const archivos = {};

@@ -176,6 +176,58 @@ export async function leerVista(token: string, pageId: string): Promise<Vista & 
   };
 }
 
+// ---------- Catálogo público ----------
+
+/** Lo mínimo para la tarjeta del catálogo. Nada de ligas a Notion, notas ni origen. */
+export type Tarjeta = {
+  id: string;
+  nombre_comun: string;
+  nombre_cientifico: string;
+  tipo: string;
+  luz: string;
+  riego: string;
+  ubicacion: string;
+  dificultad: string;
+  toxicidad: string;
+  foto: string | null;
+};
+
+/** Todas las plantas con "Aprobada" marcada, en orden alfabético (hasta 500). */
+export async function listarCatalogo(token: string, databaseId: string): Promise<Tarjeta[]> {
+  const tarjetas: Tarjeta[] = [];
+  let cursor: string | undefined;
+  for (let vuelta = 0; vuelta < 5; vuelta++) {
+    const datos = await notion(token, `/databases/${databaseId}/query`, {
+      method: "POST",
+      body: JSON.stringify({
+        filter: { property: "Aprobada", checkbox: { equals: true } },
+        sorts: [{ property: "Nombre", direction: "ascending" }],
+        page_size: 100,
+        ...(cursor ? { start_cursor: cursor } : {}),
+      }),
+    });
+    for (const p of datos.results ?? []) {
+      const pr = p.properties;
+      const sel = (nombre: string) => pr[nombre]?.select?.name ?? "";
+      tarjetas.push({
+        id: p.id,
+        nombre_comun: plano(pr["Nombre"]?.title),
+        nombre_cientifico: plano(pr["Nombre científico"]?.rich_text),
+        tipo: sel("Tipo"),
+        luz: sel("Luz"),
+        riego: sel("Riego"),
+        ubicacion: sel("Ubicación"),
+        dificultad: sel("Dificultad"),
+        toxicidad: sel("Toxicidad"),
+        foto: p.cover?.file?.url ?? p.cover?.external?.url ?? null,
+      });
+    }
+    if (!datos.has_more) break;
+    cursor = datos.next_cursor;
+  }
+  return tarjetas;
+}
+
 // ---------- Guardar una planta nueva ----------
 
 /** Sube la foto a Notion (File Upload API) y devuelve su id. */

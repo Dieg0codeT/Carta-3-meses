@@ -5,55 +5,182 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>¿Qué planta es?</title>
   <meta name="description" content="Toma una foto de una planta y recibe su ficha de cuidados.">
-  <meta name="theme-color" content="#1f3d2b">
+  <meta name="theme-color" content="#F5F0E6">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Plantas">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icono.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icono-180.png">
-  <link rel="stylesheet" href="/estilos.css">
+  <link rel="preload" href="/fuente-texto.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fuente-titulos.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/cliente.css">
 </head>
 <body>
-  <header class="cabecera">
-    <h1 id="negocio">¿Qué planta es?</h1>
-    <p>Tómale una foto a cualquier planta y te decimos cuál es y cómo cuidarla.</p>
-  </header>
+  <main id="contenido">
 
-  <main>
-    <section id="captura">
-      <div class="botones">
-        <label class="btn primario grande">
+    <!-- ============ INICIO ============ -->
+    <section id="p-inicio" class="pantalla" aria-labelledby="t-inicio">
+      <header class="encabezado fila">
+        <div class="pila min0">
+          <span id="negocio" class="antetitulo" hidden></span>
+          <h1 id="t-inicio" class="titulo">¿Qué planta es?</h1>
+        </div>
+        <span id="cupo" class="pildora verde" hidden></span>
+      </header>
+
+      <p id="error" class="aviso-error" role="alert" hidden></p>
+
+      <div class="tarjeta-camara">
+        <label class="boton-camara" aria-label="Tomar foto">
           <input id="input-camara" type="file" accept="image/*" capture="environment" hidden>
-          <span aria-hidden="true">📷</span> Tomar foto
+          <svg width="44" height="44" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="4"/></svg>
         </label>
-        <label class="btn secundario grande">
+        <div class="pila centro">
+          <strong class="titulo-tarjeta">Tómale una foto</strong>
+          <span class="claro">Te decimos qué planta es y cómo cuidarla</span>
+        </div>
+        <label class="boton-contorno">
           <input id="input-galeria" type="file" accept="image/*" hidden>
-          <span aria-hidden="true">🖼️</span> Galería
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="M20 15l-5-5L5 20"/></svg>
+          Subir de la galería
         </label>
       </div>
-      <p id="restantes" class="tenue centrado" hidden></p>
-      <p class="aviso">
+
+      <section class="pila" aria-labelledby="t-consejos">
+        <h2 id="t-consejos" class="subtitulo">Para que acierte a la primera</h2>
+        <div class="rejilla-3">
+          <div class="consejo">
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M11 8v6M8 11h6"/></svg>
+            Acércate a una hoja o flor
+          </div>
+          <div class="consejo">
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg>
+            Con buena luz, sin contraluz
+          </div>
+          <div class="consejo">
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V11"/><path d="M12 13C7 13 5 9 5 5c4 0 7 3 7 8zM12 11c0-4 3-7 7-7 0 4-2 7-7 7z"/></svg>
+            Una sola planta por foto
+          </div>
+        </div>
+      </section>
+
+      <button id="destacada" class="tarjeta-destacada" type="button">
+        <span class="ilustracion-chica" id="destacada-ilus"></span>
+        <span class="pila crece">
+          <span class="antetitulo rojo">Planta del mes</span>
+          <strong id="destacada-nombre" class="titulo-tarjeta"></strong>
+          <span id="destacada-texto" class="texto-chico"></span>
+        </span>
+        <svg class="flecha" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      </button>
+
+      <div class="tarjeta fila">
+        <svg class="icono-verde" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/><path d="M10 20v-5h4v5"/></svg>
+        <div class="pila crece">
+          <strong>Tu casa</strong>
+          <span id="casa-resumen" class="texto-chico gris">Cuéntanos cómo es y te decimos qué plantas le van</span>
+        </div>
+        <button id="btn-casa" class="pildora-boton" type="button">Editar</button>
+      </div>
+
+      <p class="letra-chica">
         Al subir una foto aceptas que podamos usarla en nuestro catálogo de plantas.
         No pedimos tu nombre y la foto se envía sin ubicación.
       </p>
     </section>
 
-    <section id="analizando" class="tarjeta centrado" hidden aria-live="polite">
-      <img id="analizando-foto" class="foto-grande" alt="Tu foto">
-      <p class="cargando">Identificando tu planta…</p>
-      <p class="tenue">Esto tarda unos 20–40 segundos.</p>
+    <!-- ============ ANALIZANDO ============ -->
+    <section id="p-analizando" class="pantalla" aria-labelledby="t-analizando" hidden>
+      <div class="pila centro grande-espacio">
+        <div class="marco-escaneo">
+          <img id="analizando-foto" alt="Tu foto">
+          <span class="linea-escaneo" aria-hidden="true"></span>
+        </div>
+        <div class="pila centro">
+          <h1 id="t-analizando" class="titulo mediano">Analizando tu planta</h1>
+          <span class="gris">Tarda unos 20–40 segundos</span>
+        </div>
+        <ol id="pasos" class="pasos" aria-live="polite">
+          <li>Mirando las hojas</li>
+          <li>Buscando en nuestro catálogo</li>
+          <li>Preparando tu ficha</li>
+        </ol>
+      </div>
     </section>
 
-    <p id="error" class="tarjeta error" role="alert" hidden></p>
+    <!-- ============ CATÁLOGO ============ -->
+    <section id="p-catalogo" class="pantalla" aria-labelledby="t-catalogo" hidden>
+      <h1 id="t-catalogo" class="titulo encabezado">Catálogo</h1>
+      <label class="buscador">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>
+        <input id="buscar" type="search" placeholder="Busca una planta" aria-label="Buscar planta" autocomplete="off">
+      </label>
+      <div id="filtros" class="filtros" role="group" aria-label="Filtros"></div>
+      <p id="catalogo-cuenta" class="texto-chico gris" aria-live="polite"></p>
+      <div id="catalogo-lista" class="rejilla-2"></div>
+    </section>
 
-    <article id="resultado" class="tarjeta ficha" hidden aria-live="polite"></article>
+    <!-- ============ FICHA ============ -->
+    <section id="p-ficha" class="pantalla sin-relleno" aria-live="polite" hidden></section>
 
-    <section id="mis-consultas" hidden>
-      <h2 class="subtitulo">Tus consultas</h2>
-      <ul id="lista-consultas" class="lista"></ul>
+    <!-- ============ MIS PLANTAS ============ -->
+    <section id="p-mis" class="pantalla" aria-labelledby="t-mis" hidden>
+      <h1 id="t-mis" class="titulo encabezado">Mis plantas</h1>
+      <p class="texto-chico gris">Las plantas que fotografías o guardas con el corazón. Toca la gota cuando la riegues y te decimos cuándo toca otra vez.</p>
+      <ul id="mis-lista" class="lista"></ul>
+      <div id="mis-vacio" class="vacio" hidden>
+        <p>Aún no tienes plantas guardadas.</p>
+        <a class="boton-primario" href="#/">Tomar una foto</a>
+      </div>
+    </section>
+
+    <!-- ============ TEMPORADA ============ -->
+    <section id="p-temporada" class="pantalla" aria-labelledby="t-temporada" hidden>
+      <h1 id="t-temporada" class="titulo encabezado">Temporada</h1>
+      <div class="tarjeta-oscura pila">
+        <span id="temp-mes" class="antetitulo claro"></span>
+        <strong id="temp-titulo" class="titulo-tarjeta grande"></strong>
+        <span id="temp-resumen" class="claro"></span>
+      </div>
+      <h2 class="subtitulo">Qué plantar este mes</h2>
+      <div id="temp-plantar" class="rejilla-2 chica"></div>
+      <h2 class="subtitulo">Cuidados del mes</h2>
+      <ul id="temp-cuidados" class="tarjeta lista-cuidados"></ul>
     </section>
   </main>
+
+  <!-- ============ MENÚ ============ -->
+  <nav class="menu" aria-label="Menú">
+    <a href="#/" data-tab="inicio">
+      <span class="menu-icono"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="4"/></svg></span>
+      Identificar
+    </a>
+    <a href="#/catalogo" data-tab="catalogo">
+      <span class="menu-icono"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg></span>
+      Catálogo
+    </a>
+    <a href="#/mis" data-tab="mis">
+      <span class="menu-icono"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14h12l-2 7H8z"/><path d="M12 14V9"/><path d="M12 10C8 10 6 7 6 4c3 0 6 2 6 6zM12 9c0-3 2-5 5-5 0 3-2 5-5 5z"/></svg></span>
+      Mis plantas
+    </a>
+    <a href="#/temporada" data-tab="temporada">
+      <span class="menu-icono"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span>
+      Temporada
+    </a>
+  </nav>
+
+  <!-- ============ TU CASA ============ -->
+  <dialog id="dialogo-casa" aria-labelledby="t-casa">
+    <form method="dialog" class="pila">
+      <h2 id="t-casa" class="titulo mediano">¿Cómo es tu casa?</h2>
+      <p class="texto-chico gris">Con esto te decimos qué plantas le van. Se guarda solo en tu teléfono.</p>
+      <div id="casa-preguntas" class="pila"></div>
+      <button class="boton-primario" value="listo">Listo</button>
+    </form>
+  </dialog>
+
+  <div id="aviso" class="aviso-flotante" role="status" hidden></div>
 
   <script src="/cliente.js" type="module"></script>
 </body>
