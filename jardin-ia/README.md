@@ -14,6 +14,8 @@ Tiene dos caras:
   con buscador y filtros; no usa a Claude, así que es gratis), **Mis plantas** (lo que el cliente
   fotografía o guarda con ❤️, con recordatorio de cuándo regar; vive solo en su teléfono) y
   **Temporada** (qué plantar y cuidados de cada mes; los textos están en `public/temporadas.js`).
+  Al tocar una planta sugerida se abre su ficha: la de tu catálogo si ya la tienes aprobada, o una ficha
+  general (`public/sugeridas.js`) con una foto de referencia de Wikipedia.
   Incluye “¿Es para tu casa?” (adentro/afuera, luz, mascotas) y un botón de WhatsApp.
   Límites: 5 análisis por persona al día y 100 en total (`LIMITE_DIARIO_*` en `wrangler.jsonc`).
 - **`/admin` — Tu app.** Con PIN (5 intentos fallidos = 15 min bloqueado). Varias fotos a la vez,
@@ -120,6 +122,8 @@ npm run dev                      # abre http://localhost:8787
 |---|---|
 | `public/index.html`, `cliente.js`, `cliente.css` | App pública para clientes |
 | `public/temporadas.js` | Textos de la pestaña Temporada y la planta del mes (edítalos libremente) |
+| `public/sugeridas.js` | Fichas generales de las plantas sugeridas; si sugieres una planta nueva, agrégala aquí y en `src/sugeridas.ts` |
+| `src/sugeridas.ts` | Busca la foto de referencia de cada planta sugerida en Wikipedia |
 | `public/fuente-*.woff2` | Letras Fraunces e Inter (licencia SIL OFL), servidas desde tu servidor |
 | `public/admin.html`, `admin.js` | Tu app de administración (con PIN) |
 | `public/` | HTML/CSS/JS sin frameworks. Se empaqueta dentro del Worker al publicar (`scripts/empaquetar.mjs`) |

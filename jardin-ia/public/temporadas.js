@@ -1,7 +1,8 @@
 // Contenido de la pestaña "Temporada", mes por mes, para el centro de México.
 // Puedes editar estos textos libremente: no usan a Claude ni a Notion.
-// "destacada" es la planta del mes que sale en Inicio; si está en tu catálogo
-// (mismo nombre común), al tocarla se abre su ficha.
+// "destacada" es la planta del mes que sale en Inicio. Al tocar una planta (aquí o en Inicio)
+// se abre su ficha del catálogo si la tienes aprobada; si no, su ficha general de sugeridas.js.
+// Si agregas una planta nueva aquí, agrégale también su ficha en sugeridas.js.
 
 export const TEMPORADAS = [
   {
@@ -28,7 +29,7 @@ export const TEMPORADAS = [
     destacada: { nombre: "Rosal", texto: "Es el mes para podarlo y plantarlo." },
     plantar: [
       ["Rosal", "Plántalo ahora para que florezca en primavera."],
-      ["Árboles frutales", "Aprovecha antes de que empiece el calor."],
+      ["Limonero", "Plántalo antes de que empiece el calor."],
       ["Pensamiento", "Todavía florece con el fresco."],
       ["Lavanda", "Sol pleno y muy poco riego."],
     ],
@@ -47,7 +48,7 @@ export const TEMPORADAS = [
       ["Albahaca", "En maceta, con sol de la mañana."],
       ["Petunia", "Flores todo el verano a pleno sol."],
       ["Jitomate", "Siembra en almácigo para trasplantar en mayo."],
-      ["Suculentas", "Crecen rápido con el calor."],
+      ["Echeveria", "Suculenta que crece rápido con el calor."],
     ],
     cuidados: [
       ["maceta", "Cambia de maceta a las plantas que ya se ven apretadas."],
@@ -62,7 +63,7 @@ export const TEMPORADAS = [
     destacada: { nombre: "Bugambilia", texto: "Ama el calor y florece sin parar." },
     plantar: [
       ["Bugambilia", "Pleno sol y poco riego."],
-      ["Cactus", "Resisten el calor y la sequía."],
+      ["Nopal", "Resiste el calor y la sequía, y además se come."],
       ["Lavanda", "Sol pleno, tierra que drene bien."],
       ["Vinca", "Flor resistente al calor."],
     ],
@@ -95,10 +96,10 @@ export const TEMPORADAS = [
     resumen: "El mejor momento para plantar árboles y arbustos: la lluvia los ayuda a arraigar.",
     destacada: { nombre: "Helecho", texto: "Feliz con la humedad de las lluvias." },
     plantar: [
-      ["Árboles y arbustos", "La lluvia los ayuda a arraigar."],
-      ["Pasto", "Siembra o coloca tapete ahora."],
-      ["Maíz y frijol", "La siembra de temporal."],
-      ["Helechos", "Agradecen la humedad."],
+      ["Jacaranda", "La lluvia la ayuda a arraigar."],
+      ["Pasto San Agustín", "Coloca el tapete ahora, con las lluvias."],
+      ["Frijol", "La siembra de temporal, junto al maíz."],
+      ["Helecho", "Agradece la humedad."],
     ],
     cuidados: [
       ["gota", "Los días que llueve, no riegues."],
@@ -113,7 +114,7 @@ export const TEMPORADAS = [
     destacada: { nombre: "Cempasúchil", texto: "Siémbralo ahora para tenerlo en Día de Muertos." },
     plantar: [
       ["Cempasúchil", "Siembra ahora para que florezca en noviembre."],
-      ["Esquejes", "Enraízan fácil con la humedad."],
+      ["Geranio", "Sus esquejes enraízan fácil con la humedad."],
       ["Hortensia", "Sombra y tierra húmeda."],
       ["Begonia", "Para lugares con sombra."],
     ],
@@ -129,10 +130,10 @@ export const TEMPORADAS = [
     resumen: "El exceso de agua es el problema más común este mes.",
     destacada: { nombre: "Hortensia", texto: "En su mejor momento con las lluvias." },
     plantar: [
-      ["Esquejes", "Último buen mes para multiplicar tus plantas."],
+      ["Malamadre", "Buen mes para plantar sus hijitos."],
       ["Terciopelo", "Flor de verano muy colorida."],
       ["Hortensia", "Sombra y tierra húmeda."],
-      ["Árboles", "Todavía aprovechan las lluvias."],
+      ["Guayabo", "Todavía aprovecha las lluvias para arraigar."],
     ],
     cuidados: [
       ["gota", "Hojas amarillas suelen ser exceso de agua: deja secar la tierra."],
@@ -164,7 +165,7 @@ export const TEMPORADAS = [
     destacada: { nombre: "Cempasúchil", texto: "La flor de Día de Muertos." },
     plantar: [
       ["Cempasúchil", "Para tu ofrenda y tu jardín."],
-      ["Ajo y cebolla", "Siembra para cosechar en primavera."],
+      ["Cebolla", "Siembra para cosechar en primavera."],
       ["Cilantro", "Empieza su mejor temporada."],
       ["Pensamiento", "Para tener flores todo el invierno."],
     ],

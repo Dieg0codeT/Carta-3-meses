@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { analizarPlanta, identificarPlanta, type ImagenEntrada } from "./planta";
 import { buscarPorCientifico, guardarEnNotion, leerVista, listarCatalogo, vistaDeFicha, type Tarjeta, type Vista } from "./notion";
 import { servirEstatico } from "./estaticos";
+import { esClaveSugerida, fotoSugerida } from "./sugeridas";
 import type { Cerrojo } from "./cerrojo";
 
 export { Cerrojo } from "./cerrojo";
@@ -266,6 +267,12 @@ export default {
     if (ruta === "/api/catalogo" && request.method === "GET") return catalogoPublico(env);
     if (ruta.startsWith("/api/catalogo/") && request.method === "GET") {
       return fichaPublica(env, ruta.slice("/api/catalogo/".length));
+    }
+    if (ruta.startsWith("/api/sugerida/foto/") && request.method === "GET") {
+      const clave = ruta.slice("/api/sugerida/foto/".length);
+      if (!esClaveSugerida(clave)) return json({ error: "No encontrado" }, 404);
+      const datos = await conCopia(`sugerida:${clave}`, () => fotoSugerida(clave));
+      return json(datos, 200, { "Cache-Control": `public, max-age=${datos.foto ? 604800 : 3600}` });
     }
     if (ruta === "/api/admin/plantas" && request.method === "POST") return plantaAdmin(request, env);
     if (ruta === "/api/admin/ping") return (await autorizarAdmin(request, env)) ?? json({ ok: true });

@@ -1,6 +1,7 @@
 // App pública para clientes: menú con Identificar, Catálogo, Mis plantas y Temporada.
 // Todo el texto se inserta con textContent (nunca innerHTML).
 import { TEMPORADAS } from "/temporadas.js";
+import { vistaSugerida, claveDe, hayFicha } from "/sugeridas.js";
 
 const $ = (sel) => document.querySelector(sel);
 const CLAVES = { casa: "plantas.casa", mis: "plantas.mis", cupo: "plantas.cupo", viejas: "plantas.consultas" };
@@ -19,6 +20,7 @@ let navegoDentro = false;
 let pantallaActual = null;
 const fichasCatalogo = new Map();
 const fotosSesion = new Map();
+const fotosSugeridas = new Map();
 const posiciones = {};
 
 // ---------- Utilidades ----------
@@ -74,6 +76,7 @@ function aviso(texto) {
 const NS = "http://www.w3.org/2000/svg";
 const ICONOS = {
   atras: [["path", { d: "M15 6l-6 6 6 6" }]],
+  adelante: [["path", { d: "M9 6l6 6-6 6" }]],
   corazon: [["path", { d: "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" }]],
   compartir: [["path", { d: "M12 3v12M7 8l5-5 5 5M5 14v6h14v-6" }]],
   chat: [["path", { d: "M4 20l1.4-4A8 8 0 1 1 8 18.6z" }]],
@@ -260,6 +263,7 @@ function navegar() {
     case "catalogo": mostrar("catalogo"); return pintarCatalogo();
     case "planta": return abrirFichaCatalogo(decodeURIComponent(id || ""));
     case "consulta": return abrirConsulta(decodeURIComponent(id || ""));
+    case "sugerida": return abrirSugerida(decodeURIComponent(id || ""));
     case "mis": mostrar("mis"); return pintarMis();
     case "temporada": mostrar("temporada"); return pintarTemporada();
     default:
@@ -299,12 +303,20 @@ function pintarInicio() {
   const ilus = $("#destacada-ilus");
   if (!ilus.firstChild) ilus.append(ilustracion(d.nombre, 52));
 }
-$("#destacada").addEventListener("click", async () => {
-  const nombre = normal(TEMPORADAS[new Date().getMonth()].destacada.nombre);
-  const plantas = await cargarCatalogo().catch(() => []);
-  const encontrada = plantas.find((p) => normal(p.nombre_comun).includes(nombre));
-  location.hash = encontrada ? `#/planta/${encontrada.id}` : "#/temporada";
-});
+$("#destacada").addEventListener("click", () => abrirPlantaDelMes(TEMPORADAS[new Date().getMonth()].destacada.nombre));
+
+/** Una planta sugerida: si la tienes en el catálogo abre esa ficha (con tu foto); si no, la ficha general. */
+async function abrirPlantaDelMes(nombre) {
+  const sugerida = vistaSugerida(claveDe(nombre));
+  const espera = new Promise((listo) => setTimeout(() => listo([]), 1500));
+  const plantas = await Promise.race([cargarCatalogo().catch(() => []), espera]);
+  const especie = sugerida && normal(sugerida.nombre_cientifico).split(/\s+/).slice(0, 2).join(" ");
+  const encontrada = plantas.find((p) =>
+    normal(p.nombre_comun) === normal(nombre) || (especie && normal(p.nombre_cientifico).startsWith(especie)));
+  if (encontrada) location.hash = `#/planta/${encontrada.id}`;
+  else if (hayFicha(nombre)) location.hash = `#/sugerida/${claveDe(nombre)}`;
+  else location.hash = "#/temporada";
+}
 
 function mostrarError(texto) {
   const e = $("#error");
@@ -535,6 +547,36 @@ function abrirConsulta(id) {
   pintarFicha(item.vista, { item, catalogoId: item.catalogoId, volverA: "#/mis" });
 }
 
+async function abrirSugerida(clave) {
+  const v = vistaSugerida(clave);
+  if (!v) { location.hash = "#/temporada"; return; }
+  mostrar("ficha", "temporada");
+  const conocida = fotosSugeridas.get(clave);
+  if (conocida?.foto) v.foto = conocida.foto;
+  pintarFicha(v, { sugerida: clave, creditos: conocida?.creditos, volverA: "#/temporada" });
+  if (conocida) return;
+  try {
+    const r = await fetch(`/api/sugerida/foto/${encodeURIComponent(clave)}`);
+    const d = r.ok ? await r.json() : { foto: null };
+    fotosSugeridas.set(clave, d);
+    if (!d.foto || location.hash !== `#/sugerida/${clave}`) return;
+    v.foto = d.foto;
+    ponerFoto(d.foto, d.creditos);
+  } catch { /* se queda el dibujo */ }
+}
+/** Cambia el dibujo de la portada por la foto, cuando ya cargó. */
+function ponerFoto(src, creditos) {
+  const portada = $("#p-ficha .ficha-portada");
+  const actual = portada?.querySelector(":scope > svg.ilus, :scope > img");
+  if (!actual) return;
+  const img = el("img", { src, alt: "", decoding: "async" });
+  img.addEventListener("load", () => {
+    actual.replaceWith(img);
+    if (creditos) portada.append(credito(creditos));
+  }, { once: true });
+}
+const credito = (url) => el("a", { class: "credito", href: url, target: "_blank", rel: "noopener", texto: "Foto: Wikipedia" });
+
 const NIVEL = {
   luz: { Sombra: 1, Semisombra: 2, "Pleno sol": 3 },
   riego: { Escaso: 1, Moderado: 2, Abundante: 3 },
@@ -552,6 +594,7 @@ function medidor(titulo, valor, nivel, color) {
 
 function enMis(opciones) {
   if (opciones.item) return mis.includes(opciones.item);
+  if (opciones.sugerida) return mis.some((m) => m.sugerida === opciones.sugerida);
   return mis.some((m) => m.catalogoId && m.catalogoId === opciones.catalogoId);
 }
 
@@ -565,11 +608,14 @@ function pintarFicha(v, opciones) {
     type: "button", class: "boton-redondo der", "aria-label": "Guardar en Mis plantas", "aria-pressed": String(enMis(opciones)),
     onclick: () => {
       if (enMis(opciones)) {
-        mis = mis.filter((m) => (opciones.item ? m !== opciones.item : m.catalogoId !== opciones.catalogoId));
+        mis = mis.filter((m) => (opciones.item ? m !== opciones.item : opciones.sugerida ? m.sugerida !== opciones.sugerida : m.catalogoId !== opciones.catalogoId));
         aviso("La quitamos de Mis plantas");
       } else {
         const ahora = Date.now();
-        const nuevo = opciones.item ?? { id: crypto.randomUUID(), catalogoId: opciones.catalogoId, vista: { ...v, foto: null }, guardada: ahora, regada: ahora };
+        const nuevo = opciones.item ?? {
+          id: crypto.randomUUID(), catalogoId: opciones.catalogoId, sugerida: opciones.sugerida,
+          vista: { ...v, foto: opciones.sugerida ? v.foto : null }, guardada: ahora, regada: ahora,
+        };
         mis = [nuevo, ...mis];
         aviso("Guardada en Mis plantas");
       }
@@ -577,6 +623,7 @@ function pintarFicha(v, opciones) {
       corazon.setAttribute("aria-pressed", String(enMis(opciones)));
     },
   }, icono("corazon", 22));
+  if (opciones.creditos && v.foto) portada.append(credito(opciones.creditos));
   portada.append(
     el("button", { type: "button", class: "boton-redondo izq", "aria-label": "Volver", onclick: () => volver(opciones.volverA) }, icono("atras")),
     corazon,
@@ -585,7 +632,9 @@ function pintarFicha(v, opciones) {
   const cuerpo = el("div", { class: "ficha-cuerpo" });
   cuerpo.append(
     el("div", { class: "pila" },
-      el("span", { class: v.aprobada ? "insignia" : "insignia nueva", texto: v.aprobada ? "En nuestro catálogo" : "Nueva · pendiente de revisión" }),
+      opciones.sugerida
+        ? el("span", { class: "insignia", texto: "Sugerencia de temporada" })
+        : el("span", { class: v.aprobada ? "insignia" : "insignia nueva", texto: v.aprobada ? "En nuestro catálogo" : "Nueva · pendiente de revisión" }),
       el("h1", { class: "titulo", texto: v.nombre_comun }),
       el("span", { class: "cientifico", texto: [v.nombre_cientifico, v.familia].filter(Boolean).join(" · ") })),
     el("div", { class: "medidores" },
@@ -616,6 +665,7 @@ function pintarFicha(v, opciones) {
       s.parrafos.map((p) => el("p", { texto: p })),
       s.vinetas.length ? el("ul", {}, s.vinetas.map((t) => el("li", { texto: t }))) : null))));
   }
+  if (opciones.sugerida) cuerpo.append(el("p", { class: "nota-ia", texto: "Ficha general de la especie: cada planta puede variar un poco. La foto es de referencia." }));
   if (!v.aprobada) cuerpo.append(el("p", { class: "nota-ia", texto: "Esta ficha la generó una inteligencia artificial y nuestro equipo aún no la revisa." }));
 
   const acciones = el("div", { class: "acciones" });
@@ -625,15 +675,16 @@ function pintarFicha(v, opciones) {
   }
   acciones.append(el("button", {
     type: "button", class: config.whatsapp ? "boton-secundario" : "boton-secundario crece", "aria-label": "Compartir ficha",
-    onclick: () => compartir(v, opciones.catalogoId),
+    onclick: () => compartir(v, opciones),
   }, icono("compartir"), config.whatsapp ? null : "Compartir"));
   cuerpo.append(acciones);
 
   caja.replaceChildren(portada, cuerpo);
 }
 
-async function compartir(v, catalogoId) {
-  const url = catalogoId ? `${location.origin}/#/planta/${catalogoId}` : `${location.origin}/`;
+async function compartir(v, { catalogoId, sugerida } = {}) {
+  const url = catalogoId ? `${location.origin}/#/planta/${catalogoId}`
+    : sugerida ? `${location.origin}/#/sugerida/${sugerida}` : `${location.origin}/`;
   const text = `${v.nombre_comun} (${v.nombre_cientifico}): mira su ficha de cuidados`;
   if (navigator.share) {
     try { await navigator.share({ title: v.nombre_comun, text, url }); } catch { /* canceló */ }
@@ -665,9 +716,9 @@ function pintarMis() {
   const ordenadas = [...mis].sort((a, b) => diasParaRegar(a) - diasParaRegar(b));
   lista.replaceChildren(...ordenadas.map((m) => {
     const mini = el("span", { class: "miniatura" });
-    llenarImagen(mini, [m.miniatura, fotoCatalogo(m.catalogoId)], m.vista.nombre_comun, 56);
+    llenarImagen(mini, [m.miniatura, fotoCatalogo(m.catalogoId), m.sugerida && m.vista.foto], m.vista.nombre_comun, 56);
     const n = diasParaRegar(m);
-    const destino = m.miniatura || !m.catalogoId ? `#/consulta/${m.id}` : `#/planta/${m.catalogoId}`;
+    const destino = m.sugerida ? `#/sugerida/${m.sugerida}` : m.miniatura || !m.catalogoId ? `#/consulta/${m.id}` : `#/planta/${m.catalogoId}`;
     return el("li", { class: "fila-planta" },
       el("button", { type: "button", class: "abrir", onclick: () => (location.hash = destino) },
         mini,
@@ -694,8 +745,10 @@ function pintarTemporada() {
   $("#temp-mes").textContent = t.mes;
   $("#temp-titulo").textContent = t.titulo;
   $("#temp-resumen").textContent = t.resumen;
-  $("#temp-plantar").replaceChildren(...t.plantar.map(([nombre, texto]) =>
-    el("div", { class: "planta-mes" }, el("strong", { texto: nombre }), el("span", { texto: texto }))));
+  $("#temp-plantar").replaceChildren(...t.plantar.map(([nombre, texto]) => hayFicha(nombre)
+    ? el("button", { type: "button", class: "planta-mes", onclick: () => abrirPlantaDelMes(nombre) },
+      el("strong", { texto: nombre }), el("span", { texto: texto }), el("span", { class: "ver-ficha" }, "Ver ficha y foto", icono("adelante", 16)))
+    : el("div", { class: "planta-mes" }, el("strong", { texto: nombre }), el("span", { texto: texto }))));
   $("#temp-cuidados").replaceChildren(...t.cuidados.map(([ico, texto]) => el("li", {}, icono(ico, 22), el("span", { texto: texto }))));
 }
 
